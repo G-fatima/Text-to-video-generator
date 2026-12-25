@@ -1,0 +1,217 @@
+{
+  "name": "Text - To -Video generation",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c1c228bc-0e8a-42c7-b8a8-df0835bbcb52",
+      "name": "When chat message received",
+      "webhookId": "d90cfad8-20c3-41ea-9c08-f824a7d02b26"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a video prompt generator. Give me only vidoe prompt, no other text/word."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e6d99b00-c3af-486a-978b-56b59b1bda42",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen-2.5-coder-32b-instruct",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        96,
+        208
+      ],
+      "id": "7f087b6a-70f5-41aa-863f-3d433945e01c",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "bJQ78vVuhgkVB3QV",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://hitman6178-text-to-video-gradio-demo.hf.space/gradio_api/call/generate_video",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "Content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"data\": [\n    \"A cinematic scene transitioning from dusk to dawn.\",\n    \"worst quality, inconsistent motion, blurry, jittery, distorted\",\n    \"\",\n    \"\",\n    512,\n    704,\n    \"text-to-video\",\n    6,\n    9,\n    42,\n    true,\n    1,\n    true\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.6,
+      "position": [
+        576,
+        0
+      ],
+      "id": "0a543bfd-a927-4454-8826-33266691a6df",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "=https://hitman6178-text-to-video-gradio-demo.hf.space/gradio_api/call/generate_video/{{ $json.event_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.6,
+      "position": [
+        800,
+        0
+      ],
+      "id": "4e18c59d-755c-4c0f-aa6d-bf2f5e390db1",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst raw = typeof input?.data === 'string' ? input.data : JSON.stringify(input ?? '');\n\nif (/event:\\s*error/i.test(raw)) {\n  throw new Error('Gradio returned event: error — check HTTP Request / HTTP Request1 payload, auth, or Space status.');\n}\n\nconst match = raw.match(/event:\\s*complete\\s*(?:\\\\r\\\\n|\\\\n|\\r|\\n)+data:\\s*(\\[[\\s\\S]*?\\])(?=\\s*(?:\\\\r\\\\n|\\\\n|\\r|\\n|$))/);\nif (!match) {\n  throw new Error('No event: complete JSON array found in HTTP Request1 output.');\n}\n\nlet parsedArray;\ntry {\n  parsedArray = JSON.parse(match[1]);\n} catch (err) {\n  throw new Error('Could not parse complete JSON: ' + err.message);\n}\n\nconst videoUrl = parsedArray?.[0]?.video?.url;\nif (!videoUrl) {\n  throw new Error('video.url missing in complete event payload.');\n}\n\nreturn [{ json: { videoUrl } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "f2ddea58-8815-45e0-ab33-e172dbd11d4a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.videoUrl }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.6,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "3e17224c-59ef-4ee4-973f-dcade8668795",
+      "name": "HTTP Request2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ddb71123-4216-4f64-96b2-1d41739f74c1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8900280e737638c42bf630f470a7abd9662d6d1f6852e4fe4a23a74f9965ea55"
+  },
+  "nodeGroups": [],
+  "id": "di76AQwjShNVgNTD",
+  "tags": []
+}
